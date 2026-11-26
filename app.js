@@ -1037,7 +1037,7 @@ async function decryptTrip(pass) {
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(blob.s), iterations: blob.n, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(blob.i) }, key, b64(blob.c))));
 }
-const SEED_GEN = '2027-3';
+const SEED_GEN = '2027-5';
 async function loadSample(auto, purge) {
   if (!auto && (S.bookings.length || S.places.length || S.stays.length) && !confirm('This replaces what you have now with your saved Rajasthan plan. Continue?')) return;
   let pass = ''; try { pass = sessionStorage.getItem('safar.pass') || ''; } catch { }
