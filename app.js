@@ -1045,7 +1045,7 @@ async function decryptTrip(pass) {
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(blob.s), iterations: blob.n, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(blob.i) }, key, b64(blob.c))));
 }
-const SEED_GEN = '2027-7';
+const SEED_GEN = '2027-9';
 async function loadSample(auto, purge) {
   if (!auto && (S.bookings.length || S.places.length || S.stays.length) && !confirm('This replaces what you have now with your saved Rajasthan plan. Continue?')) return;
   let pass = ''; try { pass = sessionStorage.getItem('safar.pass') || ''; } catch { }
@@ -1053,13 +1053,21 @@ async function loadSample(auto, purge) {
   let d; try { d = await decryptTrip(pass); } catch { if (!auto) toast('Wrong passcode, or the trip file could not be loaded'); return; }
   S.deleted = S.deleted || {};
   const t0 = Date.now(), keep = new Set(COLS.flatMap(c => (d[c] || []).map(it => it.id)));
-  // remove everything that is not in your saved trip (in 'purge' mode items of the saved trip that you already edited are kept as you left them)
+  // full purge (first ever load on this phone): everything that is not in the saved trip goes.
+  // refresh (a newer version of the saved trip): old saved-trip items you never touched are replaced by the new ones;
+  // anything you added or edited yourself – including all expenses – is left alone.
+  const full = !!purge && !S.seedGen, refresh = !!purge && !full;
   const local = {}; COLS.forEach(c => { local[c] = new Map((S[c] || []).map(it => [it.id, it])); });
-  COLS.forEach(c => (S[c] || []).forEach(it => { if (!(purge && keep.has(it.id))) S.deleted[it.id] = t0; }));
+  const mine = it => it && (it._u || 0) > 1;   // stamp 1 = copied from the saved trip, never edited
+  COLS.forEach(c => (S[c] || []).forEach(it => { if (purge ? (!keep.has(it.id) && (full || !mine(it))) : true) S.deleted[it.id] = t0; }));
   S.trip = { ...S.trip, ...d.trip };
   const n0 = Date.now(), stamp = auto ? 1 : n0 + 1; // first-run copy is stamped 'oldest' so anything either of you edits always wins on sync
-  COLS.forEach(c => { S[c] = (d[c] || []).map((it, i) => (purge && local[c].get(it.id)) || { ...it, _u: stamp, _o: it._o ?? n0 + i }); });
-  S.expenses = [];
+  COLS.forEach(c => {
+    const fresh = (d[c] || []).map((it, i) => (purge && (full || mine(local[c].get(it.id))) && local[c].get(it.id)) || { ...it, _u: stamp, _o: it._o ?? n0 + i });
+    const extra = refresh ? (S[c] || []).filter(it => !keep.has(it.id) && mine(it)) : [];
+    S[c] = [...fresh, ...extra];
+  });
+  if (!refresh) S.expenses = [];
   S.trip._u = purge ? n0 : stamp;
   S.seedGen = SEED_GEN;
   save(); UI.tab = 'home'; render(); if (!auto) toast('Your Rajasthan trip is loaded');
@@ -1099,10 +1107,10 @@ async function startApp() {
   if (!localStorage.getItem('safar.state')) await loadSample(true); // first open: start with the Rajasthan trip, ready to edit
   else {
     render();
-    if (S.seedGen !== SEED_GEN) {
+    if ((S.seedGen || '') < SEED_GEN) {
       // old practice data from earlier versions: first look at what the other phone already has, then clean up once
       if (firebaseConfig && localStorage.getItem('safar.code')) { started = true; startCloud(); await Promise.race([firstSync, sleep(6000)]); }
-      if (S.seedGen !== SEED_GEN) await loadSample(true, true);
+      if ((S.seedGen || '') < SEED_GEN) await loadSample(true, true);
     }
   }
   if (firebaseConfig && !localStorage.getItem('safar.code')) setTimeout(askCode, 600);
