@@ -105,9 +105,15 @@ async function startCloud() {
   } catch (e) { syncFail(e); clearTimeout(syncTimer); syncTimer = setTimeout(startCloud, 15000); }
 }
 let firstSyncRes; const firstSync = new Promise(r => { firstSyncRes = r; });
+/* items copied from older versions of the saved trip (ids r2x-…) are obsolete: drop them wherever they turn up so nothing shows twice */
+function dropLegacy() {
+  let n = 0; S.deleted = S.deleted || {};
+  COLS.forEach(c => { S[c] = (S[c] || []).filter(it => { if (/^r2[0-9]-/.test(it.id || '')) { S.deleted[it.id] = Date.now(); n++; return false; } return true; }); });
+  return n;
+}
 function applyRemote(snap) {
   let remote; try { remote = JSON.parse(snap.data().state); } catch { return; }
-  const merged = merge(S, remote);
+  let merged = merge(S, remote); { const keep = S; S = merged; dropLegacy(); merged = S; S = keep; }
   if (sig(merged) !== sig(S)) { S = merged; localSave(); render(); }
   if (sig(merged) !== sig(remote)) pushCloud();
   badge('Synced ✓', 'Last synced ' + new Date().toLocaleTimeString() + ' – tap to sync now');
@@ -421,19 +427,18 @@ function viewHotels() {
 /* IRCTC opens a train 60 days before the day you board, at 8:00 AM (AC) – shown on every train that is not booked yet */
 function winLine(b) {
   if (b.mode !== 'train') return '';
-  const link = ` <a href="https://enquiry.indianrail.gov.in/ntes/" target="_blank" rel="noopener">🔎 Check live timings (NTES)</a>`;
-  if (!b.date || ['confirmed', 'cancelled', 'option'].includes(b.status)) return `<div class="muted" style="margin-top:4px">${link.trim()}</div>`;
+  if (!b.date || ['confirmed', 'cancelled', 'option'].includes(b.status)) return '';
   const opens = addDays(b.date, -60), n = diffDays(todayISO(), opens);
-  return `<div style="margin-top:4px;font-size:13px">${n > 0 ? `🗓️ <b>IRCTC booking opens ${fmt(opens)}, 8:00 AM</b> · in ${n} day${n === 1 ? "" : "s"}` : `🟢 <b>IRCTC booking is open now</b> – book as early as you can`}</div><div class="muted">${link.trim()}</div>`;
+  return `<div style="margin-top:4px;font-size:13px">${n > 0 ? `🗓️ <b>IRCTC booking opens ${fmt(opens)}, 8:00 AM</b> · in ${n} day${n === 1 ? "" : "s"}` : `🟢 <b>IRCTC booking is open now</b> – book as early as you can`}</div>`;
 }
 function viewBook() {
   const modes = [['all', 'All'], ...MODES.map(m => [m[0], m[1]])];
   const list = S.bookings.filter(b => UI.bookMode === 'all' || b.mode === UI.bookMode).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  const sel = (kind, id, cur, opts) => `<select data-act="setstat" data-kind="${kind}" data-id="${id}" style="width:auto;max-width:140px;font-size:12px;padding:5px">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const sel = (kind, id, cur, opts) => `<select class="stsel st-${cur}" data-act="setstat" data-kind="${kind}" data-id="${id}" style="width:auto;max-width:140px;font-size:12px;padding:5px">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   return `
   <div class="h2">Transport <span>${addBtn('booking', 'Add train / bus / flight / cab')}</span></div>
   <div class="chips">${modes.map(([v, l]) => `<button class="chip ${UI.bookMode === v ? 'on' : ''}" data-act="bookmode" data-v="${v}">${l}</button>`).join('')}</div>
-  ${list.length ? list.map(b => `<div class="card"><div class="row" style="align-items:flex-start"><div class="grow" data-act="edit" data-kind="booking" data-id="${b.id}" style="cursor:pointer"><h3>${MODE_ICO[b.mode]} ${esc(b.from)} → ${esc(b.to)} ${whoPill(b.who)}</h3><div class="muted">${fmt(b.date)}${b.time ? ' · ' + esc(b.time) + tzNote(b.depTz) : ''}${arrText(b)}${b.ref ? ' · Ref ' + esc(b.ref) : ''}${b.cost ? ' · ' + inr(b.cost) : ''}</div>${winLine(b)}${timerHTML(b) ? `<div style="margin:5px 0">${timerHTML(b)}</div>` : ''}${b.notes ? `<div class="muted">${esc(b.notes)}</div>` : ''}${safeUrl(b.link) ? `<div style="margin-top:4px"><a href="${esc(safeUrl(b.link))}" target="_blank" rel="noopener">Open booking site ↗</a></div>` : ''}</div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${pill(b.status, label(BSTAT, b.status))}${sel('booking', b.id, b.status, BSTAT)}</div></div></div>`).join('') : empty('No transport yet. Add trains, buses, flights and cabs.')}
+  ${list.length ? list.map(b => `<div class="card"><div class="row" style="align-items:flex-start"><div class="grow" data-act="edit" data-kind="booking" data-id="${b.id}" style="cursor:pointer"><h3>${MODE_ICO[b.mode]} ${esc(b.from)} → ${esc(b.to)} ${whoPill(b.who)}</h3><div class="muted">${fmt(b.date)}${b.time ? ' · ' + esc(b.time) + tzNote(b.depTz) : ''}${arrText(b)}</div>${b.ref || b.cost ? `<div class="muted">${b.ref ? 'PNR ' + esc(b.ref) : ''}${b.ref && b.cost ? ' · ' : ''}${b.cost ? inr(b.cost) : ''}</div>` : ''}${winLine(b)}${timerHTML(b) ? `<div style="margin:5px 0">${timerHTML(b)}</div>` : ''}${b.notes || (safeUrl(b.link) && b.status !== 'confirmed') || b.mode === 'train' ? `<details class="more"><summary>Details</summary>${b.notes ? `<div class="muted">${esc(b.notes)}</div>` : ''}${b.mode === 'train' ? '<div class="muted"><a href="https://enquiry.indianrail.gov.in/ntes/" target="_blank" rel="noopener">🔎 Check live timings (NTES)</a></div>' : ''}${safeUrl(b.link) && b.status !== 'confirmed' ? `<div class="muted"><a href="${esc(safeUrl(b.link))}" target="_blank" rel="noopener">Open booking site ↗</a></div>` : ''}</details>` : ''}</div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${sel('booking', b.id, b.status, BSTAT)}</div></div></div>`).join('') : empty('No transport yet. Add trains, buses, flights and cabs.')}
   <div class="muted" style="margin-top:14px">🏨 Looking for hotels? <button class="btn ghost small" data-act="gotab" data-v="hotels">Open the Hotels tab</button></div>
   <button class="btn fab" data-act="add" data-kind="booking">＋</button>`;
 }
@@ -1045,7 +1050,7 @@ async function decryptTrip(pass) {
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(blob.s), iterations: blob.n, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(blob.i) }, key, b64(blob.c))));
 }
-const SEED_GEN = '2027-9';
+const SEED_GEN = '2027-9c';
 async function loadSample(auto, purge) {
   if (!auto && (S.bookings.length || S.places.length || S.stays.length) && !confirm('This replaces what you have now with your saved Rajasthan plan. Continue?')) return;
   let pass = ''; try { pass = sessionStorage.getItem('safar.pass') || ''; } catch { }
@@ -1058,7 +1063,7 @@ async function loadSample(auto, purge) {
   // anything you added or edited yourself – including all expenses – is left alone.
   const full = !!purge && !S.seedGen, refresh = !!purge && !full;
   const local = {}; COLS.forEach(c => { local[c] = new Map((S[c] || []).map(it => [it.id, it])); });
-  const mine = it => it && (it._u || 0) > 1;   // stamp 1 = copied from the saved trip, never edited
+  const mine = it => it && (it._u || 0) > 1 && !/^r2[0-9]-/.test(it.id || '');   // stamp 1 = copied from the saved trip, never edited; r2x- ids are older copies of the saved trip (replaced, never kept as your own)
   COLS.forEach(c => (S[c] || []).forEach(it => { if (purge ? (!keep.has(it.id) && (full || !mine(it))) : true) S.deleted[it.id] = t0; }));
   S.trip = { ...S.trip, ...d.trip };
   const n0 = Date.now(), stamp = auto ? 1 : n0 + 1; // first-run copy is stamped 'oldest' so anything either of you edits always wins on sync
@@ -1106,6 +1111,7 @@ async function startApp() {
   let started = false;
   if (!localStorage.getItem('safar.state')) await loadSample(true); // first open: start with the Rajasthan trip, ready to edit
   else {
+    if (dropLegacy()) save();
     render();
     if ((S.seedGen || '') < SEED_GEN) {
       // old practice data from earlier versions: first look at what the other phone already has, then clean up once

@@ -5,7 +5,7 @@
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--sand);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:hidden}
+body{margin:0;background:#f3e0b8;color:var(--ink);font:15px/1.5 'Inter','Noto Sans','Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;font-feature-settings:'tnum' 1,'cv11' 1;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:hidden}
 a{color:var(--brand)}
 button,select,input,textarea{font:inherit}
 :focus-visible{outline:3px solid #f2b36b;outline-offset:2px}
@@ -227,3 +227,20 @@ body.locked>:not(#lock):not(script){visibility:hidden}
 .jstop b{font-size:16px}
 .jother{padding:6px 0;cursor:pointer}
 .badge[hidden]{display:none}
+
+/* ---------- sand-dune backdrop (drawn in code, nothing to download) ---------- */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1440 900%22 preserveAspectRatio=%22xMidYMax slice%22%3E%0A%3Cdefs%3E%3ClinearGradient id=%22s%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f8ecd3%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23f3e0b8%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ecd09b%22/%3E%3C/linearGradient%3E%0A%3Cfilter id=%22n%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.9%22 numOctaves=%222%22 seed=%227%22/%3E%3CfeColorMatrix values=%220 0 0 0 .55  0 0 0 0 .38  0 0 0 0 .16  0 0 0 .5 0%22/%3E%3C/filter%3E%3C/defs%3E%0A%3Crect width=%221440%22 height=%22900%22 fill=%22url(%23s)%22/%3E%0A%3Ccircle cx=%221180%22 cy=%22170%22 r=%2270%22 fill=%22%23fff6dc%22 opacity=%22.75%22/%3E%0A%3Cpath d=%22M0 640 C 220 560 420 600 640 650 S 1060 700 1440 590 V900 H0Z%22 fill=%22%23e8c88f%22 opacity=%22.75%22/%3E%0A%3Cpath d=%22M0 730 C 260 650 520 700 760 740 S 1160 760 1440 690 V900 H0Z%22 fill=%22%23dcb675%22 opacity=%22.8%22/%3E%0A%3Cpath d=%22M0 820 C 300 760 560 800 820 830 S 1200 850 1440 800 V900 H0Z%22 fill=%22%23cfa25e%22 opacity=%22.85%22/%3E%0A%3Cg fill=%22none%22 stroke=%22%23fff3d6%22 stroke-width=%222%22 opacity=%22.35%22%3E%3Cpath d=%22M0 700 C 300 650 560 700 800 720 S 1200 730 1440 670%22/%3E%3Cpath d=%22M0 780 C 320 730 580 770 840 800 S 1220 815 1440 760%22/%3E%3C/g%3E%0A%3Crect width=%221440%22 height=%22900%22 filter=%22url(%23n)%22 opacity=%22.18%22/%3E%3C/svg%3E") center bottom/cover no-repeat;pointer-events:none}
+h1,h2,h3,.h2{letter-spacing:-.015em}
+.card h3{font-weight:650;font-size:16px}
+/* simple transport cards */
+details.more{margin-top:6px}
+details.more summary{cursor:pointer;color:var(--brand);font-size:13px;list-style:none;user-select:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"▸ "}
+details.more[open] summary::before{content:"▾ "}
+details.more .muted{margin-top:4px}
+select.stsel{font-weight:600;border-radius:99px;border:1px solid var(--line);background-color:#fff}
+select.stsel.st-confirmed,select.stsel.st-booked{background-color:#e6f4ea;color:#1e6b3a;border-color:#bfe3c9}
+select.stsel.st-notbooked,select.stsel.st-pending{background-color:#fdeceb;color:#a8321f;border-color:#f3c6c0}
+select.stsel.st-waiting,select.stsel.st-rac,select.stsel.st-shortlist{background-color:#fff4dc;color:#8a5a00;border-color:#f0d9a2}
+select.stsel.st-option,select.stsel.st-cancelled{background-color:#eee;color:#666;border-color:#ddd}
